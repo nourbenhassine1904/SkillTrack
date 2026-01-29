@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <h2>Mon Profil</h2>
+
+  <ul class="list-group">
+    <li class="list-group-item"><b>Username:</b> {{ user.username }}</li>
+    <li class="list-group-item"><b>Rôle:</b> {{ user.profile.role }}</li>
+    <li class="list-group-item"><b>Spécialité:</b> {{ user.profile.major|default:"—" }}</li>
+    <li class="list-group-item"><b>Niveau:</b> {{ user.profile.level }}</li>
+  </ul>
+{% endblock %}

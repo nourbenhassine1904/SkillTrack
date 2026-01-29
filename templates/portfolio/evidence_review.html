@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% load crispy_forms_tags %}
+{% block content %}
+<h2>Review: {{ item.title }}</h2>
+
+<p><b>Owner:</b> {{ item.owner.username }}</p>
+{% if item.url %}<p><a href="{{ item.url }}" target="_blank">Ouvrir le lien</a></p>{% endif %}
+
+<p><b>Skills:</b>
+  {% for s in item.skills.all %}
+    <span class="badge bg-secondary">{{ s.name }}</span>
+  {% endfor %}
+</p>
+
+<hr>
+
+<form method="post">
+  {% csrf_token %}
+  {{ form|crispy }}
+  <button class="btn btn-success" type="submit">Enregistrer décision</button>
+  <a class="btn btn-secondary" href="{% url 'portfolio:review_queue' %}">Retour</a>
+</form>
+{% endblock %}

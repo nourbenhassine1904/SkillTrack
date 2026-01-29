@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Catégories</h2>
+
+<div class="mb-3">
+  {% if user.is_staff or user.profile.role == "EVALUATOR" %}
+    <a class="btn btn-primary" href="{% url 'skills:category_create' %}">+ Nouvelle catégorie</a>
+  {% endif %}
+</div>
+
+<ul class="list-group">
+  {% for c in categories %}
+    <li class="list-group-item d-flex justify-content-between align-items-center">
+      <a href="{% url 'skills:category_detail' c.pk %}">{{ c.name }}</a>
+      <span>
+        {% if user.is_staff or user.profile.role == "EVALUATOR" %}
+          <a class="btn btn-sm btn-outline-secondary" href="{% url 'skills:category_update' c.pk %}">Edit</a>
+          <a class="btn btn-sm btn-outline-danger" href="{% url 'skills:category_delete' c.pk %}">Delete</a>
+        {% endif %}
+      </span>
+    </li>
+  {% empty %}
+    <li class="list-group-item">Aucune catégorie.</li>
+  {% endfor %}
+</ul>
+{% endblock %}

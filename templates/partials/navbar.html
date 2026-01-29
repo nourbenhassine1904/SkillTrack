@@ -1,0 +1,83 @@
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+  <div class="container">
+    <a class="navbar-brand" href="{% url 'dashboard:home' %}">SkillTrack</a>
+
+    <div class="collapse navbar-collapse">
+      <ul class="navbar-nav ms-auto">
+
+        {% if user.is_authenticated %}
+
+          <!-- Dashboard -->
+          <li class="nav-item">
+            <a class="nav-link" href="{% url 'dashboard:home' %}">Dashboard</a>
+          </li>
+
+          <li class="nav-item">
+            <a class="nav-link" href="{% url 'dashboard:student_report' user.username %}">Mon rapport</a>
+          </li>
+
+          <!-- Skills -->
+          <li class="nav-item">
+            <a class="nav-link" href="{% url 'skills:skill_list' %}">Skills</a>
+          </li>
+
+          <!-- Portfolio -->
+          <li class="nav-item">
+            <a class="nav-link" href="{% url 'portfolio:my_list' %}">Portfolio</a>
+          </li>
+
+          <!-- Review Queue (Evaluator/Admin seulement) -->
+          {% if user.is_staff or user.profile.role == "EVALUATOR" %}
+    
+          <li class="nav-item">
+            <a class="nav-link" href="{% url 'reviews:queue' %}">Rubric Queue</a>
+          </li>
+          {% endif %}
+
+          <!-- Profil -->
+          <li class="nav-item">
+            <a class="nav-link" href="{% url 'accounts:profile' %}">Mon Profil</a>
+          </li>
+
+          <li class="nav-item">
+            <a class="nav-link position-relative" href="{% url 'notifications:list' %}">
+              Notifications
+              {% if notif_unread_count %}
+                <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
+                  {{ notif_unread_count }}
+                </span>
+              {% endif %}
+            </a>
+          </li>
+
+          <!-- Password -->
+          <li class="nav-item">
+            <a class="nav-link" href="{% url 'password_change' %}">
+              Changer mot de passe
+            </a>
+          </li>
+
+          <!-- Logout -->
+          <li class="nav-item">
+            <form method="post" action="{% url 'logout' %}">
+              {% csrf_token %}
+              <button class="btn btn-sm btn-outline-light ms-2" type="submit">
+                Logout
+              </button>
+            </form>
+          </li>
+
+          
+
+        {% else %}
+
+          <!-- Login -->
+          <li class="nav-item">
+            <a class="nav-link" href="{% url 'login' %}">Login</a>
+          </li>
+
+        {% endif %}
+      </ul>
+    </div>
+  </div>
+</nav>

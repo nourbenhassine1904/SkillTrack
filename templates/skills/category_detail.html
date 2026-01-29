@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>{{ category.name }}</h2>
+<p class="text-muted">{{ category.description|default:"—" }}</p>
+
+<h4 class="mt-4">Compétences</h4>
+<ul class="list-group">
+  {% for s in category.skills.all %}
+    <li class="list-group-item">
+      <a href="{% url 'skills:skill_detail' s.pk %}">{{ s.name }}</a> — {{ s.kind }}
+    </li>
+  {% empty %}
+    <li class="list-group-item">Aucune compétence dans cette catégorie.</li>
+  {% endfor %}
+</ul>
+{% endblock %}

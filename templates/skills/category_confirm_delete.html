@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Supprimer</h2>
+<p>Confirmer la suppression de: <b>{{ object.name }}</b> ?</p>
+<form method="post">
+  {% csrf_token %}
+  <button class="btn btn-danger" type="submit">Oui, supprimer</button>
+  <a class="btn btn-secondary" href="{% url 'skills:category_list' %}">Annuler</a>
+</form>
+{% endblock %}

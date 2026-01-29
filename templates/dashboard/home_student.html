@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="p-4 mb-4 rounded-4 shadow-sm"
+     style="background: linear-gradient(135deg, #0f172a 0%, #111827 60%, #1f2937 100%); color:#fff;">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div>
+      <h2 class="mb-1">Dashboard Étudiant</h2>
+      <div class="text-white-50">Dépose tes preuves (PDF, rapport, certificat…) et suis tes validations.</div>
+    </div>
+    <a class="btn btn-light fw-semibold" href="{% url 'portfolio:create' %}">+ Ajouter une preuve</a>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-3">
+    <div class="card border-0 shadow-sm rounded-4">
+      <div class="card-body">
+        <div class="text-muted small">Mes preuves</div>
+        <div class="fs-2 fw-bold">{{ my_total|default:0 }}</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-3">
+    <div class="card border-0 shadow-sm rounded-4">
+      <div class="card-body">
+        <div class="text-muted small">En attente</div>
+        <div class="fs-2 fw-bold">{{ my_pending|default:0 }}</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-3">
+    <div class="card border-0 shadow-sm rounded-4">
+      <div class="card-body">
+        <div class="text-muted small">Validées</div>
+        <div class="fs-2 fw-bold">{{ my_approved|default:0 }}</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-3">
+    <div class="card border-0 shadow-sm rounded-4">
+      <div class="card-body">
+        <div class="text-muted small">Notifications non lues</div>
+        <div class="fs-2 fw-bold">{{ notif_unread|default:0 }}</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-4">
+    <div class="card border-0 shadow-sm rounded-4 h-100">
+      <div class="card-body">
+        <h5 class="mb-3">Répartition des statuts</h5>
+        <div style="height:260px;">
+          <canvas id="statusChart"></canvas>
+        </div>
+        <div class="small text-muted mt-2" id="statusEmpty" style="display:none;">
+          Pas assez de données pour afficher un graphe.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="card border-0 shadow-sm rounded-4 h-100">
+      <div class="card-body">
+        <h5 class="mb-3">Top Skills</h5>
+        <div style="height:260px;">
+          <canvas id="skillsChart"></canvas>
+        </div>
+        <div class="small text-muted mt-2" id="skillsEmpty" style="display:none;">
+          Aucune skill associée aux preuves.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card border-0 shadow-sm rounded-4">
+  <div class="card-body">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <h5 class="mb-0">Mes dernières preuves</h5>
+      <a class="btn btn-sm btn-outline-secondary" href="{% url 'portfolio:my_list' %}">Voir tout</a>
+    </div>
+
+    {% if my_latest %}
+      <div class="list-group list-group-flush">
+        {% for e in my_latest %}
+          <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center"
+             href="{% url 'portfolio:detail' e.pk %}">
+            <div>
+              <div class="fw-semibold">{{ e.title }}</div>
+              <div class="small text-muted">{{ e.created_at|date:"d/m/Y H:i" }}</div>
+            </div>
+
+            <span class="badge rounded-pill
+              {% if e.status == 'APPROVED' %}bg-success
+              {% elif e.status == 'REJECTED' %}bg-danger
+              {% else %}bg-warning text-dark{% endif %}">
+              {{ e.status }}
+            </span>
+          </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="text-muted">Aucune preuve pour le moment. Clique sur “Ajouter une preuve”.</div>
+    {% endif %}
+  </div>
+</div>
+
+{{ status_labels|json_script:"status-labels" }}
+{{ status_values|json_script:"status-values" }}
+{{ skills_labels|json_script:"skills-labels" }}
+{{ skills_values|json_script:"skills-values" }}
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (!window.Chart) {
+      console.warn("Chart.js non chargé (vérifier base.html)");
+      return;
+    }
+
+    function readJson(id) {
+      var el = document.getElementById(id);
+      if (!el) return [];
+      try { return JSON.parse(el.textContent || "[]"); }
+      catch (e) { return []; }
+    }
+
+    var statusCanvas = document.getElementById("statusChart");
+    var skillsCanvas = document.getElementById("skillsChart");
+    if (!statusCanvas || !skillsCanvas) return;
+
+    var statusLabels = readJson("status-labels");
+    var statusValues = readJson("status-values");
+
+    var statusSum = 0;
+    for (var i = 0; i < statusValues.length; i++) statusSum += Number(statusValues[i] || 0);
+
+    if (statusSum <= 0) {
+      var se = document.getElementById("statusEmpty");
+      if (se) se.style.display = "block";
+    } else {
+      new Chart(statusCanvas, {
+        type: "pie",
+        data: { labels: statusLabels, datasets: [{ data: statusValues }] },
+        options: { responsive: true, maintainAspectRatio: false }
+      });
+    }
+
+    var skillsLabels = readJson("skills-labels");
+    var skillsValues = readJson("skills-values");
+
+    var skillsSum = 0;
+    for (var j = 0; j < skillsValues.length; j++) skillsSum += Number(skillsValues[j] || 0);
+
+    if (skillsSum <= 0) {
+      var ske = document.getElementById("skillsEmpty");
+      if (ske) ske.style.display = "block";
+    } else {
+      new Chart(skillsCanvas, {
+        type: "bar",
+        data: { labels: skillsLabels, datasets: [{ data: skillsValues }] },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+        }
+      });
+    }
+  });
+</script>
+{% endblock %}

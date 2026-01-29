@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% load crispy_forms_tags %}
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-start mb-3">
+  <div>
+    <h2 class="mb-1">Évaluer : {{ evidence.title }}</h2>
+    <div class="text-muted">Étudiant : {{ evidence.owner.username }}</div>
+
+    <div class="mt-2">
+      {% for s in evidence.skills.all %}
+        <span class="badge bg-secondary me-1 mb-1">{{ s.name }}</span>
+      {% endfor %}
+    </div>
+  </div>
+
+  <a class="btn btn-outline-secondary btn-sm" href="{% url 'reviews:queue' %}">← Retour</a>
+</div>
+
+<div class="card mb-3">
+  <div class="card-body">
+    <h5 class="card-title mb-2">Description / Lien</h5>
+    <p class="text-muted mb-2">{{ evidence.description|default:"—" }}</p>
+
+    {% if evidence.url %}
+      <a class="btn btn-sm btn-dark" href="{{ evidence.url }}" target="_blank" rel="noopener">
+        Ouvrir la preuve
+      </a>
+    {% endif %}
+  </div>
+</div>
+
+<form method="post">
+  {% csrf_token %}
+  {{ formset.management_form }}
+
+  <div class="card mb-3">
+    <div class="card-body">
+      <h5 class="card-title mb-2">Décision</h5>
+      {{ review_form|crispy }}
+    </div>
+  </div>
+
+  <div class="card mb-3">
+    <div class="card-body">
+      <h5 class="card-title mb-2">Notation par critères</h5>
+
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Critère</th>
+            <th>Points</th>
+            <th>Max</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for form in formset %}
+            <tr>
+              <td>{{ form.instance.criterion.label }}</td>
+              <td>{{ form.points }}</td>
+              <td>{{ form.instance.criterion.max_points }}</td>
+            </tr>
+            {{ form.id }}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <button class="btn btn-success" type="submit">
+    Enregistrer l’évaluation
+  </button>
+</form>
+
+
+{% endblock %}

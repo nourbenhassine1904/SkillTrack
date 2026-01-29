@@ -1,0 +1,54 @@
+{{ status_labels|json_script:"status-labels" }}
+{{ status_values|json_script:"status-values" }}
+{{ skills_labels|json_script:"skills-labels" }}
+{{ skills_values|json_script:"skills-values" }}
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const statusLabels = JSON.parse(
+    document.getElementById("status-labels").textContent
+  );
+  const statusValues = JSON.parse(
+    document.getElementById("status-values").textContent
+  );
+
+  if (document.getElementById("statusChart")) {
+    new Chart(document.getElementById("statusChart"), {
+      type: "pie",
+      data: {
+        labels: statusLabels,
+        datasets: [{
+          data: statusValues,
+          backgroundColor: ["#facc15", "#22c55e", "#ef4444"]
+        }]
+      }
+    });
+  }
+
+  const skillsLabels = JSON.parse(
+    document.getElementById("skills-labels").textContent
+  );
+  const skillsValues = JSON.parse(
+    document.getElementById("skills-values").textContent
+  );
+
+  if (document.getElementById("skillsChart")) {
+    new Chart(document.getElementById("skillsChart"), {
+      type: "bar",
+      data: {
+        labels: skillsLabels,
+        datasets: [{
+          data: skillsValues,
+          backgroundColor: "#3b82f6"
+        }]
+      },
+      options: {
+        plugins: { legend: { display: false } },
+        scales: {
+          y: { beginAtZero: true, ticks: { precision: 0 } }
+        }
+      }
+    });
+  }
+});
+</script>

@@ -1,0 +1,236 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-start mb-3">
+  <div>
+    <h2 class="mb-1">{{ item.title }}</h2>
+
+    <div class="mt-2">
+      {% if item.status == "APPROVED" %}
+        <span class="badge bg-success">APPROVED</span>
+      {% elif item.status == "REJECTED" %}
+        <span class="badge bg-danger">REJECTED</span>
+      {% else %}
+        <span class="badge bg-warning text-dark">PENDING</span>
+      {% endif %}
+
+      <span class="text-muted ms-2">
+        Score:
+        {% if item.score %}{{ item.score|floatformat:2 }}{% else %}—{% endif %}
+      </span>
+    </div>
+
+    <div class="small text-muted mt-2">
+      Créée le {{ item.created_at|date:"d/m/Y H:i" }}
+      {% if item.reviewed_at %}
+        • Review le {{ item.reviewed_at|date:"d/m/Y H:i" }}
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="text-end">
+    <a class="btn btn-outline-secondary btn-sm" href="{% url 'portfolio:my_list' %}">← Retour</a>
+
+    {% if user == item.owner %}
+      <a class="btn btn-outline-secondary btn-sm" href="{% url 'portfolio:update' item.pk %}">Edit</a>
+      <a class="btn btn-outline-danger btn-sm" href="{% url 'portfolio:delete' item.pk %}">Delete</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-body">
+    <h5 class="card-title mb-2">Description</h5>
+    <p class="text-muted mb-0">{{ item.description|default:"—" }}</p>
+
+    {% if item.url %}
+      <div class="mt-3">
+        <a class="btn btn-sm btn-dark" href="{{ item.url }}" target="_blank" rel="noopener">
+          Ouvrir le lien de preuve
+        </a>
+      </div>
+    {% endif %}
+
+    <!-- ✅ NOUVEAU : Fichier joint -->
+    <div class="mt-3">
+      <h6 class="mb-2">Fichier joint</h6>
+
+      {% if item.evidence_file %}
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+          <a class="btn btn-sm btn-outline-primary" href="{{ item.evidence_file.url }}" target="_blank" rel="noopener">
+            Ouvrir / Télécharger
+          </a>
+
+          <span class="small text-muted">
+            {{ item.evidence_file.name }}
+          </span>
+        </div>
+      {% else %}
+        <div class="small text-muted">Aucun fichier joint.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-body">
+    <h5 class="card-title mb-2">Skills liées</h5>
+    {% for s in item.skills.all %}
+      <span class="badge bg-secondary me-1 mb-1">{{ s.name }}</span>
+    {% empty %}
+      <span class="text-muted">—</span>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="card mb-4">
+  <div class="card-body">
+    <h5 class="card-title mb-2">Évaluation</h5>
+
+    <p class="mb-1"><b>Status:</b>
+      {% if item.status == "APPROVED" %}
+        <span class="badge bg-success">APPROVED</span>
+      {% elif item.status == "REJECTED" %}
+        <span class="badge bg-danger">REJECTED</span>
+      {% else %}
+        <span class="badge bg-warning text-dark">PENDING</span>
+      {% endif %}
+    </p>
+
+    <p class="mb-1"><b>Score:</b>
+      {% if item.score %}{{ item.score|floatformat:2 }}{% else %}—{% endif %}
+    </p>
+
+    <p class="mb-1"><b>Feedback:</b> {{ item.feedback|default:"—" }}</p>
+
+    {% if item.reviewed_by %}
+      <p class="small text-muted mb-0">
+        Review par: {{ item.reviewed_by.username }}
+      </p>
+    {% endif %}
+  </div>
+</div>
+
+<hr>
+<h5 class="mt-3">Discussion (temps réel)</h5>
+
+<div class="card mb-3">
+  <div class="card-body" style="max-height: 320px; overflow:auto;" id="chatScroll">
+    <div id="chatMessages" class="d-flex flex-column gap-2">
+      {% for c in item.comments.all %}
+        {% if not c.is_internal or user.is_staff or user.profile.role == "EVALUATOR" %}
+          <div class="p-2 rounded border {% if c.author == user %}bg-light{% endif %}">
+            <div class="small text-muted d-flex justify-content-between">
+              <span>
+                <b>{{ c.author.username }}</b>
+                {% if c.is_internal %}<span class="badge bg-secondary ms-2">INTERNE</span>{% endif %}
+              </span>
+              <span>{{ c.created_at|date:"d/m/Y H:i" }}</span>
+            </div>
+            <div class="mt-1">{{ c.body|linebreaksbr }}</div>
+          </div>
+        {% endif %}
+      {% empty %}
+        <div class="text-muted" id="emptyChat">Aucun message pour le moment.</div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="mt-2">
+  <div class="small text-muted mb-2" id="wsStatus">Connexion…</div>
+
+  <textarea id="chatInput" class="form-control" rows="3" placeholder="Écrire un message… (Enter pour envoyer, Shift+Enter pour aller à la ligne)"></textarea>
+
+  {% if user.is_staff or user.profile.role == "EVALUATOR" %}
+  <div class="form-check mt-2">
+    <input class="form-check-input" type="checkbox" id="chatInternal">
+    <label class="form-check-label" for="chatInternal">Note interne (évaluateurs seulement)</label>
+  </div>
+  {% endif %}
+
+  <button class="btn btn-dark mt-2" id="chatSend" disabled>Envoyer</button>
+</div>
+
+<script>
+  (function () {
+    const evidenceId = "{{ item.pk }}";
+    const wsScheme = window.location.protocol === "https:" ? "wss" : "ws";
+    const socket = new WebSocket(`${wsScheme}://${window.location.host}/ws/comments/evidence/${evidenceId}/`);
+
+    const chatMessages = document.getElementById("chatMessages");
+    const chatInput = document.getElementById("chatInput");
+    const chatSend = document.getElementById("chatSend");
+    const emptyChat = document.getElementById("emptyChat");
+    const chatInternal = document.getElementById("chatInternal");
+    const chatScroll = document.getElementById("chatScroll");
+    const wsStatus = document.getElementById("wsStatus");
+
+    function scrollDown() {
+      if (chatScroll) chatScroll.scrollTop = chatScroll.scrollHeight;
+    }
+    scrollDown();
+
+    socket.onopen = () => {
+      wsStatus.innerText = "🟢 Connecté";
+      chatSend.disabled = false;
+    };
+
+    socket.onclose = () => {
+      wsStatus.innerText = "🔴 Déconnecté (rafraîchis la page)";
+      chatSend.disabled = true;
+    };
+
+    socket.onerror = () => {
+      wsStatus.innerText = "🔴 Erreur WebSocket";
+      chatSend.disabled = true;
+    };
+
+    socket.onmessage = (event) => {
+      const data = JSON.parse(event.data);
+      if (emptyChat) emptyChat.remove();
+
+      const wrapper = document.createElement("div");
+      wrapper.className = "p-2 rounded border";
+
+      const internalBadge = data.is_internal ? '<span class="badge bg-secondary ms-2">INTERNE</span>' : "";
+      wrapper.innerHTML = `
+        <div class="small text-muted d-flex justify-content-between">
+          <span><b>${data.author}</b>${internalBadge}</span>
+          <span>${data.created_at}</span>
+        </div>
+        <div class="mt-1"></div>
+      `;
+      wrapper.querySelector(".mt-1").innerText = data.body;
+
+      chatMessages.appendChild(wrapper);
+      scrollDown();
+    };
+
+    function sendMessage() {
+      const body = chatInput.value.trim();
+      if (!body) return;
+      if (socket.readyState !== WebSocket.OPEN) return;
+
+      socket.send(JSON.stringify({
+        body: body,
+        is_internal: chatInternal ? chatInternal.checked : false
+      }));
+
+      chatInput.value = "";
+      if (chatInternal) chatInternal.checked = false;
+      chatInput.focus();
+    }
+
+    chatSend.onclick = sendMessage;
+
+    chatInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+  })();
+</script>
+
+{% endblock %}
